@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Robbie Kump</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <style>
         * {
             margin: 0;
@@ -405,16 +406,14 @@
                    rel="noopener noreferrer">https://github.com/kumprj/public-mcp-churning-server</a>
             </div>
             <div class="link-desc">
-                <p>A local-first Model Context Protocol (MCP) server that empowers AI assistants like Claude to act as a personal credit card churning and points optimization copilot. It enables conversational analysis of card portfolios, application velocity rules, spending trajectories, and community intelligence without cloud costs or exposing private financial data.</p>
-                <p><strong>Two repos, one system:</strong> The project is split in two. The research backend, <code>churning-mcp</code> (private), holds the database schema, ingestion pipeline, embedding service, and the research and planning tools. The <a href="https://github.com/kumprj/public-mcp-churning-server" target="_blank" rel="noopener noreferrer">public server</a> linked above is a thin HTTP adapter in front of it that anyone can read to see how access works. Each user gets a private URL (<code>https://&lt;host&gt;/&lt;secret&gt;/mcp</code>) to paste into an AI app such as Claude, Gemini, ChatGPT, or Perplexity, with nothing to install. The server binds to localhost and is exposed through Tailscale Funnel, and the owner is set from the URL, so no tool takes an owner parameter. Only an explicit allowlist of tools is public, and personal transaction and planning tools stay off it. Users save their cards and point balances in plain language, and answers then account for what they already hold. Access is invite-only during beta.</p>
-                <p><strong>Architecture &amp; Tech Stack:</strong> Built in Python using the official MCP SDK (v2) with strict read-only database connections for safety. Data is persisted in PostgreSQL with <code>pgvector</code> in Docker, semantic embeddings are processed locally on an NVIDIA GPU using Ollama (<code>nomic-embed-text</code>, 768-dim) with optional CPU cross-encoder reranking (<code>ms-marco-MiniLM-L6-v2</code>), and an ingestion pipeline pulls historical archives and nightly updates from Project Arctic Shift (Reddit) and churning blog RSS feeds.</p>
-                <p><strong>Key MCP Tools Provided:</strong></p>
+                <p>A local-first Model Context Protocol (MCP) server that turns AI assistants like Claude, ChatGPT, and Gemini into a personal credit card churning and points optimization copilot—with nothing to install. Connect via a private URL (invite-only beta) to save your cards and point balances in plain language and analyze portfolios, issuer velocity rules, minimum spend pace, and community data points without exposing private financial data.</p>
+                <p><strong>Key MCP Tools:</strong></p>
                 <ul>
-                    <li><code>check_chase_5_24</code> &amp; <code>get_portfolio</code>: Computes 24-month card velocity, individual drop-off dates, and predicts when you'll be eligible under Chase 5/24 again.</li>
-                    <li><code>calculate_spend_trajectory</code>: Projects daily and weekly spending velocity required to comfortably hit Minimum Spend Requirements (MSR) before bonus deadlines.</li>
-                    <li><code>get_next_card_recommendation</code> &amp; <code>search_card_offers</code>: Ranks sign-up bonus offers by estimated first-year net value while checking eligibility blockers like 5/24, Amex lifetime rules, and existing cards.</li>
-                    <li><code>evaluate_point_valuation</code> &amp; <code>check_card_credits</code>: Values point balances across airline/hotel transfer partners and tracks reset dates for recurring card statement credits.</li>
-                    <li><code>search_data_points</code> &amp; <code>compare_data_point_evidence</code>: Hybrid semantic and full-text search with freshness decay across crowdsourced Reddit and blog data points to verify recent issuer approval rules and retention offers.</li>
+                    <li><code>check_chase_5_24</code> &amp; <code>get_portfolio</code>: Computes 24-month card velocity, individual drop-off dates, and future 5/24 eligibility.</li>
+                    <li><code>calculate_spend_trajectory</code>: Projects daily and weekly spend needed to hit Minimum Spend Requirements (MSR) before bonus deadlines.</li>
+                    <li><code>get_next_card_recommendation</code> &amp; <code>search_card_offers</code>: Ranks sign-up bonuses by estimated first-year net value while checking 5/24, Amex lifetime rules, and existing cards.</li>
+                    <li><code>evaluate_point_valuation</code> &amp; <code>check_card_credits</code>: Values point balances across transfer partners and tracks recurring statement credit reset dates.</li>
+                    <li><code>search_data_points</code> &amp; <code>compare_data_point_evidence</code>: Hybrid semantic and full-text search with freshness decay across Reddit and blog data points to verify approval rules and retention offers.</li>
                 </ul>
                 <details class="tech-details">
                     <summary>Technical Architecture Summary</summary>
