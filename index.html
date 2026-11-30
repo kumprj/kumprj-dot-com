@@ -166,6 +166,89 @@
             margin-bottom: 0.3rem;
         }
 
+        .tech-details {
+            margin-top: 1rem;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .tech-details summary {
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            color: #93c5fd;
+            cursor: pointer;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            user-select: none;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .tech-details summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .tech-details summary::before {
+            content: "▸";
+            display: inline-block;
+            font-size: 0.9rem;
+            transition: transform 0.2s ease;
+        }
+
+        .tech-details[open] summary::before {
+            transform: rotate(90deg);
+        }
+
+        .tech-details summary:hover {
+            background: rgba(59, 130, 246, 0.12);
+            color: #bfdbfe;
+        }
+
+        .tech-details-body {
+            padding: 0.9rem 1rem 1rem;
+            border-top: 1px solid rgba(71, 85, 105, 0.45);
+            font-size: 0.95rem;
+        }
+
+        .tech-details-body h3 {
+            color: #f1f5f9;
+            font-size: 1.02rem;
+            margin: 1rem 0 0.45rem;
+        }
+
+        .tech-details-body h3:first-child {
+            margin-top: 0;
+        }
+
+        .tech-details-body ol {
+            margin: 0.35rem 0 0.6rem 1.25rem;
+        }
+
+        .tech-details-body ol li {
+            margin-bottom: 0.35rem;
+        }
+
+        .tech-details-body ul ul {
+            margin: 0.25rem 0 0.35rem 1.25rem;
+            list-style-type: circle;
+        }
+
+        .arch-diagram {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(71, 85, 105, 0.5);
+            border-radius: 6px;
+            padding: 0.85rem 1rem;
+            margin: 0.5rem 0 0.75rem;
+            overflow-x: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.8rem;
+            line-height: 1.45;
+            color: #cbd5e1;
+        }
+
         @media (max-width: 768px) {
             body {
                 padding: 1rem;
@@ -224,13 +307,47 @@
             <div class="link-url">
                 <a href="https://makemyflight.app" target="_blank"
                    rel="noopener noreferrer">https://makemyflight.app</a>
-            </div><div> Flight tracking website uses your home address and past and
+            </div>
+            <div class="link-desc">
+                <p>Flight tracking website uses your home address and past and
                 present traffic data to alert you on when to depart for your flight. User will be
                 able to set preferences, like how early to arrive, and then will receive push, email and
                 SMS alerts about drive times. These alerts will be sent the night before, and then a
-                few hours before flight departure. Now live on the App Store! <a href="https://apps.apple.com/app/makemyflight-app/id6814630096" target="_blank" rel="noopener noreferrer">https://apps.apple.com/app/makemyflight-app/id6814630096</a>
-            </div>
+                few hours before flight departure. Now live on the App Store! <a href="https://apps.apple.com/app/makemyflight-app/id6814630096" target="_blank" rel="noopener noreferrer">https://apps.apple.com/app/makemyflight-app/id6814630096</a></p>
+                <details class="tech-details">
+                    <summary>Technical Architecture Summary</summary>
+                    <div class="tech-details-body">
+                        <h3>System Overview</h3>
+                        <p>A serverless, multi-platform flight-departure assistant running on web, iOS (plus watchOS, widgets, and Live Activities), and Android (plus Wear OS). It combines live flight, traffic, and TSA data into a single leave-by time and sends carefully throttled alerts across five channels, for a few tens of dollars a month in AWS costs.</p>
 
+                        <h3>The Core Calculation</h3>
+                        <pre class="arch-diagram">leave time = departure − (live travel time + arrival buffer + parking/rideshare time + TSA surge buffer)</pre>
+                        <ul>
+                            <li>Departure time and status come from AeroDataBox, with FAA SWIM data for filed routes.</li>
+                            <li>Travel time comes from the Google Maps Routes API, using either driving or public transit.</li>
+                            <li>Live TSA wait estimates add a buffer when lines are longer than usual.</li>
+                        </ul>
+
+                        <h3>Architecture (Serverless on AWS, SST v3 / Pulumi)</h3>
+                        <ul>
+                            <li><strong>Monorepo:</strong> <code>packages/core</code> holds the shared TypeScript domain logic, <code>packages/functions</code> the Lambda handlers, <code>packages/web</code> a React 19 / Vite single-page app, and <code>apps/</code> the native Swift 6 / SwiftUI and Kotlin / Jetpack Compose apps.</li>
+                            <li><strong>Data:</strong> A single-table DynamoDB design, with Cognito for sign-in and an HTTP API in front of the Lambdas.</li>
+                            <li><strong>Alert loop:</strong> An EventBridge cron runs every 5 minutes and sends each active trip to an SQS queue. A worker checks the trip's live flight status and traffic and decides whether to alert. A separate notify Lambda sends the alert by SMS (Twilio), email (SES), web push, or native push (APNs/FCM), with a dead-letter queue and redrive. AeroDataBox webhooks deliver takeoff, landing, and delay events between cron runs.</li>
+                            <li><strong>Trip import:</strong> Travelers can forward a confirmation email, connect Gmail or iCloud, or import from Google Calendar, and their flights are parsed automatically.</li>
+                        </ul>
+
+                        <h3>Engineering Highlights &amp; Tradeoffs</h3>
+                        <ul>
+                            <li><strong>Alert fatigue vs. accuracy:</strong> A follow-up alert goes out only when something meaningful changes compared with what the traveler was last told—travel time moving by more than 20 minutes, or the departure moving 30+ minutes later or 15+ minutes earlier. A departure change must hold for 5 minutes before it counts, because the flight data provider sometimes briefly reverts to the original schedule during a delay. Alerts are held during the traveler's quiet hours and sent afterwards.</li>
+                            <li><strong>Timezones:</strong> Departure times are stored as local times with no zone attached. They're converted using the airport's timezone, and the system never guesses a default zone—a flight it can't resolve is saved as pending instead.</li>
+                            <li><strong>International logic:</strong> A different arrival buffer applies when any leg of that day ends in another country. The buffer can also be learned per airport from when the traveler actually arrived.</li>
+                            <li><strong>Cross-platform consistency:</strong> The iOS and Android apps repeat the server's travel-time logic for their local alarms. Shared sample server responses (<code>contracts/</code>) keep all clients testing against the same replies.</li>
+                            <li><strong>Cost discipline:</strong> The AWS bill is a few tens of dollars a month. The project prefers pay-per-use services, uses ARM Lambdas with minimal memory, and keeps alarms in production only. For example, an always-on FAA SWIM consumer was estimated at $12–15/month but actually cost $37–40/month, mostly in data transfer.</li>
+                            <li><strong>Process:</strong> About 2,000 commits, ADRs for major decisions, CloudWatch alarms required for new failure modes, Conventional Commit PR titles that generate the App Store release notes, and AI coding agents guided by <code>AGENTS.md</code>.</li>
+                        </ul>
+                    </div>
+                </details>
+            </div>
         </div>
 
         <div class="link-item" style="cursor: default;">
@@ -239,11 +356,45 @@
                 <a href="https://sunnydrinks.link/" target="_blank"
                    rel="noopener noreferrer">https://sunnydrinks.link/</a>
             </div>
-            <div class="link-desc">iOS app that shows whether bar patios are in sun or shade at a
+            <div class="link-desc">
+                <p>iOS app that shows whether bar patios are in sun or shade at a
                 date and time you choose, so you can pick where to get an afternoon drink. Sun or
                 shade is estimated from the sun's position and the buildings around each patio, with
                 live weather and cloud cover on top. Covers Chicago, New York City, Philadelphia, and
-                Washington, DC. Get it on the App Store: <a href="https://apps.apple.com/app/id6831315619" target="_blank" rel="noopener noreferrer">https://apps.apple.com/app/id6831315619</a>
+                Washington, DC. Get it on the App Store: <a href="https://apps.apple.com/app/id6831315619" target="_blank" rel="noopener noreferrer">https://apps.apple.com/app/id6831315619</a></p>
+                <details class="tech-details">
+                    <summary>Technical Architecture Summary</summary>
+                    <div class="tech-details-body">
+                        <h3>System Overview</h3>
+                        <p>An iOS app (also on the web) that tells you which bar patios will be in sun or shade at any date and time, so you can choose where to get an afternoon drink. It covers 63 US cities.</p>
+
+                        <h3>Core Idea: Precompute Offline, Keep the Device Cheap</h3>
+                        <ul>
+                            <li><strong>The problem:</strong> Working out whether a patio is in shade needs 3D building and tree geometry. That's far too much data to ship to a phone.</li>
+                            <li><strong>The solution:</strong> An offline Python pipeline builds a horizon profile for each patio. For each compass direction, it stores the elevation angle that buildings and leaf-season tree canopy block.</li>
+                            <li><strong>On the device:</strong> It computes the sun's position with SunCalc and does one comparison: the patio is sunny if the sun is above that direction's horizon angle and above a 5° late-sun cutoff. The result is instant and works offline, and no building data ships to the phone.</li>
+                        </ul>
+
+                        <h3>Architecture</h3>
+                        <ul>
+                            <li><strong>iOS app:</strong> SwiftUI + MapKit, targeting iOS 18, with only one dependency (SunCalc). It also has a home-screen widget, WeatherKit integration (a sunny but overcast patio shows "Sun, but cloudy"), and universal links for shared patio plans.</li>
+                            <li><strong>Data-driven cities:</strong> Each city is a bundled JSON file. The app reads the headers at launch and decodes a city's patios only when you open it, so adding a city needs no Swift changes.</li>
+                            <li><strong>Data pipeline (Python):</strong> Merges city open-data sources (Chicago, NYC Dining Out, Philadelphia sidewalk cafés, DC alcohol licenses), OSM, Overture Places, building footprints, and tree data. It includes tools for curating patios on a satellite map, flagging data drift, and generating data-quality reports.</li>
+                            <li><strong>Web app:</strong> React + Vite. It reimplements the Swift sun logic in TypeScript and reads the same JSON bundles, so the two platforms stay in sync.</li>
+                            <li><strong>Backend (optional accounts):</strong> Serverless AWS through SST (Lambda + Cognito). It supports Sign in with Apple, Google, email, and phone (Twilio Verify), and handles favorites sync and crowdsourced patio reports. Favorites sync merges per-item timestamps and uses tombstones for deletions. Cost-wise, it scales to zero.</li>
+                        </ul>
+
+                        <h3>Validation, Process &amp; Key Tradeoffs</h3>
+                        <ul>
+                            <li><strong>Validation:</strong> About 72–78% agreement with aerial imagery in four cities, with primary error sources from tree canopy, patio pin placement, and rooftop bars.</li>
+                            <li><strong>Negative result:</strong> A/B-tested canopy-height tree data against plain OSM trees in Chicago. It gave no accuracy gain, so it wasn't shipped.</li>
+                            <li><strong>Engineering process:</strong> Spec-driven development (7 numbered specs), required unit, integration, and regression tests, CI on a self-hosted runner plus macOS for iOS builds, staging deploys on backend PRs, and stacked PRs.</li>
+                            <li><strong>Shipping:</strong> Navigated the App Store review cycle, including handling a guideline 2.3.6 rejection and meeting Apple's account-deletion rule by revoking Apple tokens.</li>
+                            <li><strong>Open data:</strong> The site republishes the patio data under the ODbL (Open Database License).</li>
+                            <li><strong>Key tradeoff:</strong> Precomputing horizons gives a small, offline-capable app, but accuracy depends on how fresh the data is. That's why the pipeline has refresh diffs, user reports feeding back in, and per-city quality scores.</li>
+                        </ul>
+                    </div>
+                </details>
             </div>
         </div>
 
@@ -265,6 +416,62 @@
                     <li><code>evaluate_point_valuation</code> &amp; <code>check_card_credits</code>: Values point balances across airline/hotel transfer partners and tracks reset dates for recurring card statement credits.</li>
                     <li><code>search_data_points</code> &amp; <code>compare_data_point_evidence</code>: Hybrid semantic and full-text search with freshness decay across crowdsourced Reddit and blog data points to verify recent issuer approval rules and retention offers.</li>
                 </ul>
+                <details class="tech-details">
+                    <summary>Technical Architecture Summary</summary>
+                    <div class="tech-details-body">
+                        <h3>System Overview</h3>
+                        <p>Together, <code>churning-mcp</code> and <code>public-mcp-churning-server</code> form a two-layer Model Context Protocol (MCP) system for credit card rewards research and personal portfolio tracking:</p>
+                        <ol>
+                            <li><code>churning-mcp</code> is the local-first core engine: a Postgres + <code>pgvector</code> knowledge base, an ingestion/embedding pipeline (Reddit archives, blogs, wikis), pure domain rules (e.g., Chase 5/24, issuer rules, valuations), and a stdio MCP server.</li>
+                            <li><code>public-mcp-churning-server</code> is the remote, multi-tenant Streamable HTTP adapter that safely exposes a curated subset of <code>churning-mcp</code> to external AI chat apps (like Claude, ChatGPT, or Gemini) over the internet with OAuth, rate limiting, and per-user data isolation.</li>
+                        </ol>
+
+                        <h3>1. <code>churning-mcp</code> (Core Engine &amp; Data Pipeline)</h3>
+                        <ul>
+                            <li><strong>Data &amp; Storage:</strong> Postgres + <code>pgvector</code> running locally (Docker on Windows), storing shared reference data (<code>card_offers</code>, <code>programs</code>, <code>documents</code>) alongside owner-scoped personal tables (<code>cards</code>, <code>point_balances</code>, <code>inquiries</code>, <code>transactions</code>, <code>digest_sent</code>).</li>
+                            <li><strong>Ingestion &amp; Embeddings (<code>churning</code> CLI):</strong>
+                                <ul>
+                                    <li>Pulls historical Reddit dumps and nightly updates from Project Arctic Shift, blog RSS feeds, and saved markdown wikis.</li>
+                                    <li>Generates 768-dim <code>halfvec</code> embeddings via local GPU Ollama (<code>nomic-embed-text</code>) over Tailscale, using content-hash checks for idempotent upserts and <code>SKIP LOCKED</code> for multi-worker embedding.</li>
+                                </ul>
+                            </li>
+                            <li><strong>Hybrid Search:</strong> <code>search_data_points</code> combines HNSW vector search and GIN full-text search via Reciprocal Rank Fusion (RRF), then reranks by concept coverage, similarity, and freshness (180-day half-life), with optional local cross-encoder reranking.</li>
+                            <li><strong>Clean Separation:</strong> Pure business logic (5/24, MSR pace, valuations, downgrade paths) lives in <code>rules.py</code> with no I/O; <code>server.py</code> and <code>insights.py</code> stay thin.</li>
+                        </ul>
+
+                        <h3>2. <code>public-mcp-churning-server</code> (Public HTTP Adapter)</h3>
+                        <ul>
+                            <li><strong>Role:</strong> Wraps <code>churning-mcp</code> (installed as an optional editable backend extra) behind a Starlette + Uvicorn Streamable HTTP MCP server, plus an opt-in daily email digest (<code>public-mcp-digest</code>).</li>
+                            <li><strong>Auth &amp; Multi-Tenancy:</strong>
+                                <ul>
+                                    <li>Supports OAuth 2.0 delegating login to AWS Cognito (Google IdP + email/password) on <code>/mcp</code>, as well as per-person secret links (<code>/&lt;secret&gt;/mcp</code>).</li>
+                                    <li>Owner isolation: Owner identity is either bound in a closure (secret links) or resolved per call from the bearer token (<code>auth.signed_in_owner</code>). Tool inputs never accept an <code>owner</code> parameter.</li>
+                                </ul>
+                            </li>
+                            <li><strong>Security &amp; Guardrails:</strong>
+                                <ul>
+                                    <li><strong>Explicit Tool Allowlist:</strong> Only exposes <code>PUBLIC_TOOLS</code> plus specific owner-scoped portfolio/points/digest tools—upstream tools aren't exposed accidentally.</li>
+                                    <li><strong>Least-Privilege DB Role:</strong> Uses a restricted <code>public_mcp</code> Postgres role that cannot read personal backend tables directly.</li>
+                                    <li><strong>Token &amp; Error Hygiene:</strong> Auth codes, access/refresh tokens, and unsubscribe tokens are stored only as SHA-256 hashes. Raw <code>psycopg</code> errors are mapped to generic <code>ToolError</code>s so connection strings or owner keys never leak.</li>
+                                    <li><strong>Rate &amp; Concurrency Limits (<code>limits.py</code>):</strong> Per-IP HTTP rate limits, per-owner tool quotas, concurrency caps on expensive research/search tools, and storage caps on writes.</li>
+                                    <li><strong>Decoupled Testing/CI:</strong> Unit tests mock the backend and DB so CI (<code>build-and-test</code>) validates the wheel without needing <code>churning_mcp</code> or live Postgres.</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                        <h3>Quick Architecture Flow</h3>
+                        <pre class="arch-diagram">[Reddit / Blogs / Wikis] ──► churning CLI ──► Postgres + pgvector ◄──► churning-mcp (stdio / local)
+                                                   ▲
+                                                   │ (editable backend extra)
+[Claude / ChatGPT / Gemini] ◄──Streamable HTTP──► public-mcp-churning-server (OAuth/Cognito, Quotas, Allowlist)</pre>
+
+                        <h3>Key Engineering Tradeoffs</h3>
+                        <ul>
+                            <li><strong>Why two repos?</strong> Keeps the local personal tool and heavy ingestion/GPU pipeline decoupled from the hardened, multi-tenant web adapter (and lets CI test the adapter independently).</li>
+                            <li><strong>Hardest engineering tradeoffs:</strong> Hybrid search ranking (fusing semantic + keyword + time decay without stale data points dominating) and securing an MCP server for untrusted multi-tenant chat clients (preventing prompt-injected owner spoofing, DoS via expensive vector queries, and schema/error leaks).</li>
+                        </ul>
+                    </div>
+                </details>
             </div>
         </div>
 
