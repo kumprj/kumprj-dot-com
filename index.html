@@ -419,7 +419,7 @@
                    rel="noopener noreferrer">https://kumprj.github.io/public-mcp-churning-server/</a>
             </div>
             <div class="link-desc">
-                <p>A local-first Model Context Protocol (MCP) server that turns AI assistants like Claude, ChatGPT, and Gemini into a personal credit card churning and points optimization copilot—with nothing to install. It's no longer limited to secret URLs: with recently added OAuth sign-in, you can save your cards and point balances in plain language and analyze portfolios, issuer velocity rules, minimum spend pace, and community data points without exposing private financial data.</p>
+                <p>A self-hosted Model Context Protocol (MCP) server that turns AI assistants like Claude, ChatGPT, and Gemini into a personal credit card churning and points optimization copilot—with nothing to install. It's no longer limited to secret URLs: with recently added OAuth sign-in, you can save your cards and point balances in plain language and analyze portfolios, issuer velocity rules, minimum spend pace, and community data points without exposing private financial data. The whole stack—database, GPU embeddings, nightly data pipeline, and public endpoint—runs on a repurposed 2013 Mac Pro home server.</p>
                 <p><strong>Key MCP Tools:</strong></p>
                 <ul>
                     <li><code>check_chase_5_24</code> &amp; <code>get_portfolio</code>: Computes 24-month card velocity, individual drop-off dates, and future 5/24 eligibility.</li>
@@ -440,11 +440,11 @@
 
                         <h3>1. <code>churning-mcp</code> (Core Engine &amp; Data Pipeline)</h3>
                         <ul>
-                            <li><strong>Data &amp; Storage:</strong> Postgres + <code>pgvector</code> running locally (Docker on Windows), storing shared reference data (<code>card_offers</code>, <code>programs</code>, <code>documents</code>) alongside owner-scoped personal tables (<code>cards</code>, <code>point_balances</code>, <code>inquiries</code>, <code>transactions</code>, <code>digest_sent</code>).</li>
+                            <li><strong>Data &amp; Storage:</strong> Postgres + <code>pgvector</code> in Docker on a headless 2013 Mac Pro running Ubuntu Server, storing shared reference data (<code>card_offers</code>, <code>programs</code>, <code>documents</code>) alongside owner-scoped personal tables (<code>cards</code>, <code>point_balances</code>, <code>inquiries</code>, <code>transactions</code>, <code>digest_sent</code>).</li>
                             <li><strong>Ingestion &amp; Embeddings (<code>churning</code> CLI):</strong>
                                 <ul>
                                     <li>Pulls historical Reddit dumps and nightly updates from Project Arctic Shift, blog RSS feeds, and saved markdown wikis.</li>
-                                    <li>Generates 768-dim <code>halfvec</code> embeddings via local GPU Ollama (<code>nomic-embed-text</code>) over Tailscale, using content-hash checks for idempotent upserts and <code>SKIP LOCKED</code> for multi-worker embedding.</li>
+                                    <li>Generates 768-dim <code>halfvec</code> embeddings via Ollama (<code>nomic-embed-text</code>) on the Mac Pro's dual AMD FirePro GPUs (Vulkan backend), running one embedding server per GPU in parallel; content-hash checks keep upserts idempotent and <code>SKIP LOCKED</code> lets workers on both GPUs share the queue.</li>
                                 </ul>
                             </li>
                             <li><strong>Hybrid Search:</strong> <code>search_data_points</code> combines HNSW vector search and GIN full-text search via Reciprocal Rank Fusion (RRF), then reranks by concept coverage, similarity, and freshness (180-day half-life), with optional local cross-encoder reranking.</li>
@@ -471,15 +471,27 @@
                             </li>
                         </ul>
 
+                        <h3>3. Hosting &amp; Operations</h3>
+                        <ul>
+                            <li><strong>Home server:</strong> A 2013 Mac Pro (6-core Xeon, dual FirePro GPUs) running headless Ubuntu Server replaced a Windows desktop as the always-on host. Postgres, both GPU Ollama servers, and the public adapter run as Docker Compose services and <code>systemd</code> units.</li>
+                            <li><strong>Public endpoint:</strong> Exposed to chat apps over HTTPS through Tailscale Funnel, so no router ports are opened; admin access is over the tailnet only.</li>
+                            <li><strong>Scheduled pipeline:</strong> <code>systemd</code> timers run the nightly Reddit pull, the daily ingest and two-GPU embedding pass, the morning subscriber digest, and nightly database backups.</li>
+                            <li><strong>Resilience:</strong> Powers back on automatically after an outage, a watchdog reboots the box if it hangs, unattended security updates (including Tailscale) apply with a scheduled reboot only when needed, Docker logs are size-capped, and the full host configuration is versioned in git so the server can be rebuilt from scratch.</li>
+                        </ul>
+
                         <h3>Quick Architecture Flow</h3>
                         <pre class="arch-diagram">[Reddit / Blogs / Wikis] ──► churning CLI ──► Postgres + pgvector ◄──► churning-mcp (stdio / local)
-                                                   ▲
-                                                   │ (editable backend extra)
-[Claude / ChatGPT / Gemini] ◄──Streamable HTTP──► public-mcp-churning-server (OAuth/Cognito, Quotas, Allowlist)</pre>
+                                  │                ▲
+                                  ▼                │ (editable backend extra)
+                           Ollama × 2 GPUs         │
+[Claude / ChatGPT / Gemini] ◄──HTTPS (Tailscale Funnel)──► public-mcp-churning-server (OAuth/Cognito, Quotas, Allowlist)
+
+Host: one 2013 Mac Pro home server · Ubuntu · Docker Compose · systemd timers</pre>
 
                         <h3>Key Engineering Tradeoffs</h3>
                         <ul>
                             <li><strong>Why two repos?</strong> Keeps the local personal tool and heavy ingestion/GPU pipeline decoupled from the hardened, multi-tenant web adapter (and lets CI test the adapter independently).</li>
+                            <li><strong>Why a 2013 Mac Pro?</strong> Two otherwise idle workstation GPUs make embedding effectively free and roughly double throughput by splitting work across them, at the cost of older hardware quirks (Vulkan instead of ROCm/CUDA, a CPU without AVX2) and needing deliberate auto-recovery since there's no cloud provider to restart it.</li>
                             <li><strong>Hardest engineering tradeoffs:</strong> Hybrid search ranking (fusing semantic + keyword + time decay without stale data points dominating) and securing an MCP server for untrusted multi-tenant chat clients (preventing prompt-injected owner spoofing, DoS via expensive vector queries, and schema/error leaks).</li>
                         </ul>
                     </div>
