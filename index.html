@@ -451,8 +451,8 @@
                             <li><strong>Hybrid Search:</strong> <code>search_data_points</code> combines HNSW vector search and GIN full-text search via Reciprocal Rank Fusion (RRF), then reranks by concept coverage, similarity, and freshness (180-day half-life), with optional local cross-encoder reranking.</li>
                             <li><strong>Data Quality:</strong>
                                 <ul>
-                                    <li>Claude Sonnet labels each night's likely data points (data point, question, satire, spam, and more, plus the card, outcome, and dated claims) in a half-price Message Batch; search shows the label and uses it in ranking. Only public text is sent, and labels never change offers or the catalog.</li>
-                                    <li>Gemini audits a nightly sample of those labels and a few standard searches as a second opinion, queuing anything clearly wrong for human review alongside user <code>report_outdated</code> flags.</li>
+                                    <li>Gemini 4 Hydrogen labels each night's likely data points on the Gemini API free tier (data point, question, satire, spam, and more, plus the card, outcome, and dated claims), falling back to Gemini 3.5 Flash Lite if Hydrogen is overloaded; search shows the label and uses it in ranking. Only public text is sent, and labels never change offers or the catalog.</li>
+                                    <li>Gemini 3.5 Flash Lite, a different model from the labeler, audits a nightly sample of those labels and a few standard searches as a second opinion, queuing anything clearly wrong for human review alongside user <code>report_outdated</code> flags.</li>
                                     <li>Searches that find little are logged as concepts only (never raw wording or who asked), and cheap nightly checks flag stale syncs, quiet subreddits, embedding backlogs, future-dated posts, unverified catalog fees, and implausible promotions in the daily digest.</li>
                                 </ul>
                             </li>
