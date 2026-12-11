@@ -427,6 +427,7 @@
                     <li><code>get_next_card_recommendation</code> &amp; <code>search_card_offers</code>: Ranks sign-up bonuses by estimated first-year net value while checking 5/24, Amex lifetime rules, and existing cards.</li>
                     <li><code>evaluate_point_valuation</code> &amp; <code>check_card_credits</code>: Values point balances across transfer partners and tracks recurring statement credit reset dates.</li>
                     <li><code>search_data_points</code> &amp; <code>compare_data_point_evidence</code>: Hybrid semantic and full-text search with freshness decay across Reddit and blog data points to verify approval rules and retention offers.</li>
+                    <li><code>report_outdated</code>: Lets users (or their assistant) flag a stale fee, offer, or source for review; reports queue for a person and never edit data automatically.</li>
                 </ul>
                 <details class="tech-details">
                     <summary>Technical Architecture Summary</summary>
@@ -448,6 +449,13 @@
                                 </ul>
                             </li>
                             <li><strong>Hybrid Search:</strong> <code>search_data_points</code> combines HNSW vector search and GIN full-text search via Reciprocal Rank Fusion (RRF), then reranks by concept coverage, similarity, and freshness (180-day half-life), with optional local cross-encoder reranking.</li>
+                            <li><strong>Data Quality:</strong>
+                                <ul>
+                                    <li>Claude Sonnet labels each night's likely data points (data point, question, satire, spam, and more, plus the card, outcome, and dated claims) in a half-price Message Batch; search shows the label and uses it in ranking. Only public text is sent, and labels never change offers or the catalog.</li>
+                                    <li>Gemini audits a nightly sample of those labels and a few standard searches as a second opinion, queuing anything clearly wrong for human review alongside user <code>report_outdated</code> flags.</li>
+                                    <li>Searches that find little are logged as concepts only (never raw wording or who asked), and cheap nightly checks flag stale syncs, quiet subreddits, embedding backlogs, future-dated posts, unverified catalog fees, and implausible promotions in the daily digest.</li>
+                                </ul>
+                            </li>
                             <li><strong>Clean Separation:</strong> Pure business logic (5/24, MSR pace, valuations, downgrade paths) lives in <code>rules.py</code> with no I/O; <code>server.py</code> and <code>insights.py</code> stay thin.</li>
                         </ul>
 
