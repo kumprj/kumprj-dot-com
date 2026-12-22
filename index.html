@@ -422,12 +422,13 @@
                 Muse setup: send Muse the connector URL <code>https://churning-mcp.tailc8bd7b.ts.net/mcp</code> and ask it to add the connector, then tap Connect and sign in.
             </div>
             <div class="link-desc">
-                <p>A self-hosted Model Context Protocol (MCP) server that turns AI assistants like Claude, ChatGPT, Gemini, and Muse into a personal credit card churning and points optimization copilot—with nothing to install. It's no longer limited to secret URLs: with recently added OAuth sign-in, you can save your cards and point balances in plain language and analyze portfolios, issuer velocity rules, minimum spend pace, and community data points without exposing private financial data. The whole stack—database, GPU embeddings, nightly data pipeline, and public endpoint—runs on a repurposed 2013 Mac Pro home server.</p>
+                <p>A self-hosted Model Context Protocol (MCP) server that turns AI assistants like Claude, ChatGPT, Gemini, and Muse into a personal credit card churning and points optimization copilot—with nothing to install. It's no longer limited to secret URLs: with recently added OAuth sign-in, you can save your cards, point balances, and hard inquiries in plain language and analyze portfolios, issuer velocity rules, minimum spend pace, and community data points without exposing private financial data. The whole stack—database, GPU embeddings, nightly data pipeline, and public endpoint—runs on a repurposed 2013 Mac Pro home server.</p>
                 <p><strong>Key MCP Tools:</strong></p>
                 <ul>
                     <li><code>check_chase_5_24</code> &amp; <code>get_portfolio</code>: Computes 24-month card velocity, individual drop-off dates, and future 5/24 eligibility.</li>
                     <li><code>calculate_spend_trajectory</code>: Projects daily and weekly spend needed to hit Minimum Spend Requirements (MSR) before bonus deadlines.</li>
                     <li><code>get_next_card_recommendation</code> &amp; <code>search_card_offers</code>: Ranks sign-up bonuses by estimated first-year net value while checking 5/24, Amex lifetime rules, and existing cards.</li>
+                    <li><code>record_inquiries</code> &amp; <code>get_inquiries</code>: Saves hard inquiries pasted from Credit Karma or a credit report, so application checks and card recommendations can warn when recent pulls may matter to an issuer.</li>
                     <li><code>evaluate_point_valuation</code> &amp; <code>check_card_credits</code>: Values point balances across transfer partners and tracks recurring statement credit reset dates.</li>
                     <li><code>search_data_points</code> &amp; <code>compare_data_point_evidence</code>: Hybrid semantic and full-text search with freshness decay across Reddit and blog data points to verify approval rules and retention offers.</li>
                     <li><code>report_outdated</code>: Lets users (or their assistant) flag a stale fee, offer, or source for review; reports queue for a person and never edit data automatically.</li>
@@ -444,7 +445,7 @@
 
                         <h3>1. <code>churning-mcp</code> (Core Engine &amp; Data Pipeline)</h3>
                         <ul>
-                            <li><strong>Data &amp; Storage:</strong> Postgres + <code>pgvector</code> in Docker on a headless 2013 Mac Pro running Ubuntu Server, storing shared reference data (<code>card_offers</code>, <code>programs</code>, <code>documents</code>) alongside owner-scoped personal tables (<code>cards</code>, <code>point_balances</code>, <code>inquiries</code>, <code>transactions</code>, <code>digest_sent</code>).</li>
+                            <li><strong>Data &amp; Storage:</strong> Postgres + <code>pgvector</code> in Docker on a headless 2013 Mac Pro running Ubuntu Server, storing shared reference data (<code>card_offers</code>, <code>programs</code>, <code>documents</code>) alongside owner-scoped personal tables (<code>cards</code>, <code>point_balances</code>, <code>inquiries</code>, <code>credit_reports</code>, <code>transactions</code>, <code>digest_sent</code>).</li>
                             <li><strong>Ingestion &amp; Embeddings (<code>churning</code> CLI):</strong>
                                 <ul>
                                     <li>Pulls historical Reddit dumps and nightly updates from Project Arctic Shift, blog RSS feeds, and saved markdown wikis.</li>
@@ -473,8 +474,8 @@
                             </li>
                             <li><strong>Security &amp; Guardrails:</strong>
                                 <ul>
-                                    <li><strong>Explicit Tool Allowlist:</strong> Only exposes <code>PUBLIC_TOOLS</code> plus specific owner-scoped portfolio/points/digest tools—upstream tools aren't exposed accidentally.</li>
-                                    <li><strong>Least-Privilege DB Role:</strong> Uses a restricted <code>public_mcp</code> Postgres role that cannot read personal backend tables directly.</li>
+                                    <li><strong>Explicit Tool Allowlist:</strong> Only exposes <code>PUBLIC_TOOLS</code> plus specific owner-scoped portfolio/points/inquiry/digest tools—upstream tools aren't exposed accidentally.</li>
+                                    <li><strong>Least-Privilege DB Role:</strong> Uses a restricted <code>public_mcp</code> Postgres role limited to the tables its tools need; it cannot read transactions or credit reports.</li>
                                     <li><strong>Token &amp; Error Hygiene:</strong> Auth codes, access/refresh tokens, and unsubscribe tokens are stored only as SHA-256 hashes. Raw <code>psycopg</code> errors are mapped to generic <code>ToolError</code>s so connection strings or owner keys never leak.</li>
                                     <li><strong>Rate &amp; Concurrency Limits (<code>limits.py</code>):</strong> Per-IP HTTP rate limits, per-owner tool quotas, concurrency caps on expensive research/search tools, and storage caps on writes.</li>
                                     <li><strong>Decoupled Testing/CI:</strong> Unit tests mock the backend and DB so CI (<code>build-and-test</code>) validates the wheel without needing <code>churning_mcp</code> or live Postgres.</li>
